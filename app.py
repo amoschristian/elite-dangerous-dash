@@ -192,6 +192,100 @@ def focus_elite():
     return {"ok": True}
 
 
+_scoop_cache: dict = {}
+
+
+def _edsm_scoop_candidates(system_name: str) -> list:
+    from urllib.parse import quote
+
+    url = (
+        f"https://www.edsm.net/api-v1/sphere-systems"
+        f"?systemName={quote(system_name)}&radius=100&showPrimaryStar=1"
+    )
+    req = Request(url, headers={"User-Agent": "elite-dangerous-dash/1.0"})
+    with urlopen(req, timeout=8) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    out = []
+    for e in data or []:
+        ps = e.get("primaryStar") or {}
+        if not ps.get("isScoopable"):
+            continue
+        parts = str(ps.get("type") or "").split()
+        out.append({
+            "name": e.get("name"),
+            "starClass": parts[0] if parts else "",
+            "distanceLy": float(e.get("distance") or 0.0),
+        })
+    out.sort(key=lambda c: c["distanceLy"])
+    return out
+
+
+@app.get("/api/scoop-advisor")
+def scoop_advisor():
+    from services.fuel_service import direct_reach, laden_range, simulate
+
+    st = status.get_cache()
+    statec = state.get_cache()
+    lo = statec.get("loadout", {})
+    fuel_main = float(st.get("Fuel", {}).get("FuelMain") or 0.0)
+    reservoir = float(st.get("Fuel", {}).get("FuelReservoir") or 0.0)
+    cargo_t = float(st.get("Cargo") or 0.0)
+    unladen = lo.get("unladen_mass") or None
+    max_range = float(lo.get("max_jump_range") or 0.0)
+    fsd_item = lo.get("fsd_item")
+    kw = dict(unladen_mass=unladen, fuel_reservoir=reservoir, cargo_t=cargo_t,
+              max_jump_range=max_range, fsd_item=fsd_item)
+
+    laden_mass = (float(unladen) + fuel_main + reservoir + cargo_t) if unladen else None
+    system = statec.get("location", {}).get("system", {})
+    current = system.get("StarSystem") or ""
+    star_pos = system.get("StarPos")
+    if not (isinstance(star_pos, list) and len(star_pos) == 3):
+        star_pos = None
+
+    sim = simulate(navroute.get_cache(), fuel_main, fuel_capacity=float(lo.get("fuel_capacity") or 0.0), **kw)
+    segments = sim["segments"] if sim else []
+    verdict = "UNKNOWN" if sim is None else ("SHORTFALL" if any(not s["sufficient"] for s in segments) else "OK")
+
+    candidates = []
+    error = None
+    if current:
+        try:
+            if current not in _scoop_cache:
+                _scoop_cache[current] = _edsm_scoop_candidates(current)
+            nearby = [c for c in _scoop_cache[current] if c["name"] != current and c["distanceLy"] > 0][:8]
+            for c in nearby:
+                r = direct_reach(c["distanceLy"], fuel_main, **kw)
+                candidates.append({
+                    **c,
+                    "reachableEst": bool(r and r["reachableEst"]),
+                    "burnEst": r["burnEst"] if r else None,
+                })
+        except Exception as exc:
+            error = str(exc)
+            candidates = []
+    else:
+        error = "current system unknown"
+
+    out = {
+        "currentSystem": current,
+        "starPos": star_pos,
+        "fuelMain": fuel_main,
+        "fuelReservoir": reservoir,
+        "cargoT": cargo_t,
+        "ladenMassEst": laden_mass,
+        "maxJumpRange": max_range,
+        "fsdItem": fsd_item,
+        "ladenRangeNoRefuelEst": laden_range(fuel_main, **kw),
+        "candidates": candidates,
+        "segments": segments,
+        "routeVerdict": verdict,
+    }
+    if error:
+        out["error"] = error
+    return out
+
+
 @app.get("/window/kiosk")
 def window_kiosk():
     import webview

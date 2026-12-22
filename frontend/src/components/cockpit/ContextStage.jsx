@@ -16,7 +16,7 @@ function Row({ label, children, valueStyle }) {
   );
 }
 
-export function ContextStage({ data }) {
+export function ContextStage({ data, advisor }) {
   const ctx = data?.context?.context || "normal";
   const ctxData = data?.context?.data ?? {};
   const flags = data?.status?.Flags ?? {};
@@ -41,8 +41,8 @@ export function ContextStage({ data }) {
     body = null; // ambient only — pillars carry the info
   } else if (ctx === "supercruise") {
     const next = route[0];
-    const last = route.length ? route[route.length - 1] : null;
     const dist = next ? Number(next.distance).toFixed(1) : "—";
+    const hopShort = (advisor?.segments || []).some((s) => !s.sufficient && s.fromIndex < 0 && s.toIndex >= 0);
     stage = <Stage kind="supercruise" distLabel={`${dist} LY`} />;
     body = (
       <div className="maininfo c1">
@@ -54,8 +54,17 @@ export function ContextStage({ data }) {
             {dist} LY <span className="arr">→</span>
           </span>
         </div>
-        <div className="sub">
-          {last ? `${last.name} · ${route.length} Jump${route.length === 1 ? "" : "s"}` : "No Navroute Set"}
+        <div
+          className="sub"
+          style={hopShort ? { color: "var(--red)" } : next ? { color: next.scoopable ? "var(--cyn)" : "#ffb347" } : undefined}
+        >
+          {hopShort
+            ? "Est Shortfall Before Next Scoop"
+            : next
+              ? next.scoopable
+                ? `Next Hop Scoopable · ${next.class}`
+                : "Next Hop Not Scoopable"
+              : "No Navroute Set"}
         </div>
       </div>
     );
@@ -85,7 +94,8 @@ export function ContextStage({ data }) {
           <span className="tick" style={{ left: "25%" }} data-l="25%" />
         </div>
         <div className="note">
-          Tank {fuelMain.toFixed(1)}% · Scoop Rate {rate > 0 ? `${rate.toFixed(2)} T/s` : "—"}
+          Rate {rate > 0 ? `${rate.toFixed(2)} T/s` : "—"}
+          {flags.is_overheating && <span style={{ color: "#ffb347" }}> · Heat Rising</span>}
         </div>
       </>
     );
@@ -117,6 +127,8 @@ export function ContextStage({ data }) {
     );
   } else if (ctx === "danger") {
     const overheating = !!flags.is_overheating;
+    const tgt = data?.state?.target?.ship;
+    const tgtName = (typeof tgt === "string" ? tgt : tgt?.Ship) || "Unknown Contact";
     const headline = ctxData.interdicted ? "INTERDICTION" : overheating ? "OVERHEATING" : "DANGER";
     const hullPct =
       loadout.hull_health != null && Number.isFinite(Number(loadout.hull_health))
@@ -133,11 +145,12 @@ export function ContextStage({ data }) {
           <div className="sub">Shields {flags.is_shields_up ? "Up" : "Down"}</div>
         </div>
         <div className="rows">
-          <Row label="Hull" valueStyle={{ color: "#ff6a5a" }}>
+          <Row label="Target">{tgtName}</Row>
+          <Row
+            label="Hull"
+            valueStyle={hullPct != null && hullPct < 50 ? { color: "#ff6a5a", fontWeight: 700 } : undefined}
+          >
             {hullPct != null ? `${hullPct}%` : "—"}
-          </Row>
-          <Row label="Heat" valueStyle={overheating ? { color: "#ff6a5a" } : undefined}>
-            {overheating ? "Overheat" : "Nominal"}
           </Row>
         </div>
       </>
@@ -146,6 +159,9 @@ export function ContextStage({ data }) {
     const reasonText = ctxData.reason_key
       ? ctxData.reason_key.replace(/_/g, " ").toUpperCase()
       : ctxData.reason || "Request Denied";
+    const actionText = /loiter/i.test(`${ctxData.reason || ""} ${ctxData.reason_key || ""}`)
+      ? "Back Away From The Pad"
+      : "Request Docking When Clear";
     stage = <Stage kind="denied" />;
     body = (
       <>
@@ -160,10 +176,7 @@ export function ContextStage({ data }) {
         </div>
         <div className="rows">
           <Row label="Station">{ctxData.station || "—"}</Row>
-          <Row label="Reason">{ctxData.reason || ctxData.reason_key || "—"}</Row>
-          <Row label="Legal" valueStyle={data?.status?.LegalState && data.status.LegalState !== "Clean" ? { color: "#ff6a5a" } : undefined}>
-            {data?.status?.LegalState || "—"}
-          </Row>
+          <Row label="Action" valueStyle={{ color: "#ffb347" }}>{actionText}</Row>
         </div>
       </>
     );
@@ -173,6 +186,7 @@ export function ContextStage({ data }) {
     const scoopable = ["O", "B", "A", "F", "G", "K", "M"].includes(starClass.charAt(0));
     const dist =
       route[0] && dest && route[0].name === dest ? `${Number(route[0].distance).toFixed(1)} LY` : "—";
+    const nsAfter = route.slice(1).find((r) => r.scoopable);
     stage = <Stage kind="jump" />;
     body = (
       <>
@@ -189,9 +203,10 @@ export function ContextStage({ data }) {
           </div>
         </div>
         <div className="rows">
-          <Row label="Destination">{dest || "—"}</Row>
           <Row label="Distance">{dist}</Row>
-          <Row label="Star Class">{starClass || "—"}</Row>
+          <Row label="Next Scoop" valueStyle={nsAfter ? undefined : { color: "var(--dim)" }}>
+            {nsAfter ? `${nsAfter.name} · ${Number(nsAfter.distance).toFixed(1)} LY` : "None In Route"}
+          </Row>
         </div>
       </>
     );
@@ -217,7 +232,20 @@ export function ContextStage({ data }) {
   } else if (ctx === "low_fuel") {
     const pct = Number(ctxData.fuel_pct) || 0;
     const ns = route.find((r) => r.scoopable);
-    const nsText = ns ? `${ns.name} · ${Number(ns.distance).toFixed(1)} LY` : "No Scoopable Star In Route";
+    const advCands = advisor?.candidates || [];
+    const reachCands = advCands.filter((c) => c.reachableEst).slice(0, 3);
+    const nearest = advCands[0] || null;
+    const nb = (s) => String(s).replace(/-/g, "‑");
+    let scoopSub;
+    if (advisor && reachCands.length) {
+      scoopSub = `Nearest Scoop · ${Number(reachCands[0].distanceLy).toFixed(1)} LY · ${reachCands[0].starClass}`;
+    } else if (advisor && nearest) {
+      scoopSub = `Nearest Scoop · ${Number(nearest.distanceLy).toFixed(1)} LY · ${nearest.starClass}`;
+    } else if (ns) {
+      scoopSub = `Next Scoop On Route · ${Number(ns.distance).toFixed(1)} LY`;
+    } else {
+      scoopSub = "No Scoopable Star In Route";
+    }
     stage = <Stage kind="lowfuel" fuelPct={pct} />;
     body = (
       <>
@@ -226,14 +254,41 @@ export function ContextStage({ data }) {
           <div className="hero">
             <span className="datum">{pct.toFixed(0)}%</span>
           </div>
-          <div className="sub">{nsText}</div>
+          <div className="sub">{scoopSub}</div>
         </div>
-        <div className="rows">
-          <Row label="Fuel">
-            {Number(ctxData.fuel_main || 0).toFixed(1)} / {Number(ctxData.fuel_capacity || 0).toFixed(1)} T
-          </Row>
-          <Row label="Reserve" valueStyle={{ color: "#ffb347" }}>Below 25%</Row>
-          <Row label="Next Scoop">{ns ? nsText : "—"}</Row>
+        <div className="rows scoop-panel">
+          <div className="ph">Scoop Candidates — Est</div>
+          {advisor && reachCands.length ? (
+            reachCands.map((c, i) => (
+              <div key={c.name} className={`cand${i === 0 ? " top" : ""}`}>
+                <div className="cand-l1">
+                  <span className="rank">{i + 1}</span>
+                  <span className="cand-nm">{nb(c.name)}</span>
+                </div>
+                <div className="cand-ds">
+                  {Number(c.distanceLy).toFixed(1)} LY · <span className="tagc">{c.starClass}</span>-Class Star · Burn {Number(c.burnEst).toFixed(2)}T Est
+                </div>
+              </div>
+            ))
+          ) : advisor && nearest ? (
+            <div className="cand oor">
+              <div className="cand-l1">
+                <span className="cand-nm">{nb(nearest.name)}</span>
+              </div>
+              <div className="cand-ds">
+                {Number(nearest.distanceLy).toFixed(1)} LY · <span className="tagc">{nearest.starClass}</span>-Class Star — Out of Est Range
+              </div>
+            </div>
+          ) : ns ? (
+            <div className="cand">
+              <div className="cand-l1">
+                <span className="cand-nm">{nb(ns.name)}</span>
+              </div>
+              <div className="cand-ds">On Route · {Number(ns.distance).toFixed(1)} LY</div>
+            </div>
+          ) : (
+            <div className="cand dim">No Scoopable Star In Route</div>
+          )}
         </div>
       </>
     );
@@ -290,12 +345,8 @@ export function ContextStage({ data }) {
         </div>
         <div className="rows">
           <Row label="Altitude">{Number(ctxData.altitude || 0).toLocaleString()} m</Row>
+          <Row label="Speed">{Math.round(Number(data?.status?.Speed) || 0)} m/s</Row>
           <Row label="Distance">{distText}</Row>
-          <Row label="Services">
-            {Array.isArray(ctxData.services) && ctxData.services.length
-              ? `${ctxData.services.length} Available`
-              : "—"}
-          </Row>
         </div>
       </>
     );

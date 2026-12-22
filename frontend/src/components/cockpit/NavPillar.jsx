@@ -21,7 +21,6 @@ export function NavPillar({ data }) {
     : sys.Economy || "";
   const govEco = [sys.Government, economyText].filter(Boolean).join(" · ");
   const target = route.length ? route[route.length - 1] : null;
-  const totalDist = route.reduce((a, r) => a + (Number(r.distance) || 0), 0);
 
   return (
     <aside className="pillar right" aria-label="Navigation">
@@ -78,9 +77,7 @@ export function NavPillar({ data }) {
         {target && (
           <div className="ir tgt">
             <span>Target</span>
-            <b>
-              {target.name} · {totalDist.toFixed(1)} LY
-            </b>
+            <b>{target.name}</b>
           </div>
         )}
       </div>

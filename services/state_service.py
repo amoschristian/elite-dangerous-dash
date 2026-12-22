@@ -57,6 +57,9 @@ class StateService:
                 "ship_name": "",
                 "ship_id": "",
                 "rebuy": 0,
+                "max_jump_range": 0.0,
+                "unladen_mass": 0.0,
+                "fsd_item": None,
             },
             "missions": [],
             "news":[],
@@ -219,6 +222,13 @@ class StateService:
             self._cache["loadout"]["cargo_capacity"] = event.get("CargoCapacity", 0) or 0
             self._cache["loadout"]["fuel_capacity"] = event.get("FuelCapacity", {}).get("Main", 0.0) or 0.0
             self._cache["loadout"]["hull_health"] = event.get("HullHealth", 1.0)
+            self._cache["loadout"]["max_jump_range"] = event.get("MaxJumpRange", 0.0) or 0.0
+            self._cache["loadout"]["unladen_mass"] = event.get("UnladenMass", 0.0) or 0.0
+            self._cache["loadout"]["fsd_item"] = next(
+                (m.get("Item") for m in (event.get("Modules") or [])
+                 if str(m.get("Item", "")).startswith("int_hyperdrive_")),
+                None,
+            )
         elif event_type in ("Mission", "Missions"):
             self._cache["missions"] = event.get("Active", [])
 

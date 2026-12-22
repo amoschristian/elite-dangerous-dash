@@ -70,6 +70,7 @@ background-size:340px 340px,520px 520px,420px 420px,600px 600px,480px 480px,380p
 .seg.cur .node{width:13px;height:13px;margin-top:2px;background:var(--org);border-color:var(--org);box-shadow:0 0 10px rgba(255,127,42,.8)}
 .seg.next{color:rgba(207,238,248,.75)}
 .seg.final{color:var(--txt)} .seg.final .node{border-color:var(--dim);outline:1.5px solid rgba(0,212,255,.35);outline-offset:3px}
+.seg-warn .sg-nm{color:#ff7a59} .seg-warn .sg-ds{color:#ffb347}
 .app[data-ctx="danger"] .route-strip,.app[data-ctx="docking"] .route-strip,.app[data-ctx="docked"] .route-strip,.app[data-ctx="docking_denied"] .route-strip{opacity:.4}
 .app[data-ctx="fsd_jump"] .route-strip,.app[data-ctx="fsd_charging"] .route-strip{opacity:.55}
 /* centre */
@@ -87,6 +88,18 @@ background-size:340px 340px,520px 520px,420px 420px,600px 600px,480px 480px,380p
 .rows{margin-top:auto;align-self:center;margin-inline:auto;position:relative;border-top:1px solid var(--line);background:rgba(2,4,6,.74);padding:10px 18px;width:min(420px,92%)}
 .rows .r{margin:10px 0}
 .rows .r b{font-size:clamp(16px,1.8vw,24px)}
+.scoop-panel{width:min(480px,92%)}
+.cand{padding:10px 4px}
+.cand+.cand{border-top:1px solid rgba(0,212,255,.14)}
+.cand-l1{display:flex;align-items:baseline;gap:8px}
+.cand .rank{color:var(--dim);font-size:11px;flex:none;width:14px}
+.cand-nm{font-size:clamp(18px,2.1vw,24px);letter-spacing:.06em;line-height:1.15;color:var(--txt);min-width:0}
+.cand.top .cand-nm{color:var(--org2);font-weight:700}
+.cand-ds{font-size:clamp(10px,1.05vw,13px);letter-spacing:.16em;color:var(--dim);margin-top:3px;padding-left:22px;white-space:nowrap}
+.cand-ds .tagc{color:var(--cyn)}
+.cand.top .cand-ds,.cand.top .tagc{color:var(--org2)}
+.cand.oor .cand-ds{color:#ffb347}
+.cand.dim{color:var(--dim);font-size:clamp(13px,1.4vw,17px)}
 .dockpanel{text-align:left;width:min(560px,100%);padding:12px 18px}
 .app.dock .kicker{margin-top:1vh}
 .ph{font-size:clamp(11px,1.15vw,14px);line-height:1.2;letter-spacing:.2em;color:var(--cyn)}

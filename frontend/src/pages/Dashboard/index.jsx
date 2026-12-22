@@ -17,6 +17,7 @@ const SIG_CLASS = {
 
 export function Dashboard() {
   const [data, setData] = useState(null);
+  const [advisor, setAdvisor] = useState(null);
 
   useEffect(() => {
     let cancelled = false, timer, ws;
@@ -56,14 +57,37 @@ export function Dashboard() {
 
   const ctx = data?.context?.context || "normal";
   const sig = SIG_CLASS[ctx] || "";
+  const sysName = data?.state?.location?.system?.StarSystem || "";
+  const routeSig = (data?.navroute || []).map((h) => `${h.name}:${h.distance}`).join("|");
+  const fuelRound = ctx === "low_fuel" ? Math.round(Number(data?.status?.Fuel?.FuelMain) || 0) : null;
+
+  useEffect(() => {
+    if (!sysName) {
+      setAdvisor(null);
+      return undefined;
+    }
+    const ac = new AbortController();
+    fetch(`${API_BASE}/api/scoop-advisor`, { signal: ac.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
+      .then((d) => {
+        if (!ac.signal.aborted) setAdvisor(d);
+      })
+      .catch(() => {
+        if (!ac.signal.aborted) setAdvisor(null);
+      });
+    return () => ac.abort();
+  }, [sysName, routeSig, ctx, fuelRound]);
 
   return (
     <div className={`app${sig ? ` ${sig}` : ""}`} data-ctx={ctx}>
       <div className="limb" aria-hidden="true" />
       <ShipPillar status={data?.status} loadout={data?.state?.loadout} />
-      <ContextStage data={data} />
+      <ContextStage data={data} advisor={advisor} />
       <NavPillar data={data} />
-      <RouteStrip route={data?.navroute} />
+      <RouteStrip route={data?.navroute} advisor={advisor} />
     </div>
   );
 }
