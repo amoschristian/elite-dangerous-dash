@@ -15,17 +15,17 @@ class NavRouteService:
         navroute = load_json(path)
         self._raw = navroute
         
-        routes = navroute.get("Route", [])
+        full = navroute.get("Route", [])
 
-        routes = routes[1:]
+        routes = full[1:]
 
         self._cache = [
             {
                 "name": route.get("StarSystem"),
                 "class": route.get("StarClass"),
                 "distance": self._distance(
+                    full[i].get("StarPos"),
                     route.get("StarPos"),
-                    routes[i + 1].get("StarPos") if i + 1 < len(routes) else None,
                 ),
                 "scoopable": route.get("StarClass") in SCOOPABLE_STARS,
             }

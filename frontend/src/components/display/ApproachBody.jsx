@@ -1,6 +1,5 @@
 import { useState } from "preact/hooks";
 import { useSpanshBody, formatCredits } from "../../hooks/useSpansh.js";
-import { BounceScroll } from "../BounceScroll.jsx";
 
 /* ── SVG Approach Gauge ───────────────────────────────── */
 function ApproachGauge({ altitude, maxAlt }) {
@@ -15,7 +14,7 @@ function ApproachGauge({ altitude, maxAlt }) {
   const semicircle = (r) => `M ${cx - r} ${baseY} A ${r} ${r} 0 0 1 ${cx + r} ${baseY}`;
 
   return (
-    <svg viewBox="0 0 220 200" className="w-full max-w-[240px]">
+    <svg viewBox="0 0 220 200" className="w-full max-w-[170px]">
       <path d={semicircle(outerR)} fill="none"
         stroke="var(--color-ed-holo)" stroke-width="0.8" stroke-dasharray="5 8" opacity="0.4" />
       <path d={semicircle(cruiseR)} fill="none"
@@ -31,11 +30,6 @@ function ApproachGauge({ altitude, maxAlt }) {
       <line x1={shipX + 15} y1={baseY - planetR} x2={shipX + 21} y2={baseY - planetR}
         stroke="var(--color-ed-holo)" stroke-width="0.6" opacity="0.35" />
 
-      <text x={shipX + 25} y={(shipY + (baseY - planetR)) / 2 + 4}
-        fill="var(--color-ed-holo)" font-size="10" font-family="monospace" opacity="0.55">
-        {altitude.toLocaleString()} m
-      </text>
-
       <polygon
         points={`${shipX - 7},${shipY - 5} ${shipX + 7},${shipY - 5} ${shipX},${shipY + 8}`}
         fill="var(--color-ed-accent)" stroke="var(--color-ed-holo)" stroke-width="1"
@@ -46,90 +40,95 @@ function ApproachGauge({ altitude, maxAlt }) {
 }
 
 /* ── Planet info rows ────────────────────────────────── */
-function PlanetInfo({ data, loading, error }) {
+function InfoRow({ label, children, mono, valueClassName = "" }) {
+  return (
+    <div className="flex items-baseline justify-between gap-[var(--space-sm)]">
+      <span className="shrink-0 text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim">{label}</span>
+      <span className={`text-right text-[var(--text-sm)] font-bold text-ed-holo ${mono ? "font-ed-mono" : ""} ${valueClassName}`}>
+        {children}
+      </span>
+    </div>
+  );
+}
+
+function PlanetInfo({ data, loading, error, bodyName, radius }) {
   if (loading) {
     return (
       <div className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim/60 animate-pulse mt-[var(--space-xs)]">
-        Loading planet info…
+        LOADING PLANET INFO…
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim/40 mt-[var(--space-xs)]">
-        No planet data
+      <div className="mt-[var(--space-xs)]">
+        <div className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim mt-[var(--space-xs)]">
+          PLANET DATA UNAVAILABLE
+        </div>
+        {bodyName && (
+          <div className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim/60 mt-[var(--space-xs)] truncate">
+            {bodyName}
+          </div>
+        )}
       </div>
     );
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <div className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim/40 mt-[var(--space-xs)]">
+        NO BODY DATA
+      </div>
+    );
+  }
 
   const s = data;
 
   return (
     <>
-      <div>
-        <span className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo/80">Type</span>
-        <div className="text-[var(--text-sm)] font-bold tracking-wider text-ed-holo">
-          {s.body_type || "—"}
-        </div>
-      </div>
+      <InfoRow label="Type">{s.body_type || "—"}</InfoRow>
 
       {s.gravity != null && (
-        <div>
-          <span className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo/80">Gravity</span>
-          <div className="text-[var(--text-sm)] font-bold font-ed-mono text-ed-holo">
-            {s.gravity.toFixed(2)} G
-          </div>
-        </div>
+        <InfoRow label="Gravity" mono>{s.gravity.toFixed(2)} G</InfoRow>
       )}
 
       {s.atmosphere && (
-        <div>
-          <span className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo/80">Atmosphere</span>
-          <div className="text-[var(--text-sm)] font-bold tracking-wider text-ed-holo">
-            {s.atmosphere}
-          </div>
-        </div>
+        <InfoRow label="Atmosphere">{s.atmosphere}</InfoRow>
       )}
 
-      {s.volcanism && (
-        <div>
-          <span className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo/80">Volcanism</span>
-          <div className="text-[var(--text-sm)] font-bold tracking-wider text-ed-holo">
-            {s.volcanism}
-          </div>
-        </div>
+      {s.surface_temp != null && (
+        <InfoRow label="Surface temp" mono>{Number(s.surface_temp).toFixed(0)} K</InfoRow>
+      )}
+
+      {radius > 0 && (
+        <InfoRow label="Radius" mono>{Math.round(Number(radius)).toLocaleString()} m</InfoRow>
+      )}
+
+      {typeof s.landable === "boolean" && (
+        <InfoRow label="Landable" valueClassName={s.landable ? "text-ed-green" : "text-ed-danger"}>
+          {s.landable ? "YES" : "NO"}
+        </InfoRow>
       )}
 
       {(s.bio_signals > 0 || s.geo_signals > 0) && (
-        <div>
-          <span className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo/80">Signals</span>
-          <div className="text-[var(--text-sm)] font-bold font-ed-mono text-ed-holo">
-            {s.bio_signals > 0 && `${s.bio_signals} bio`}
-            {s.bio_signals > 0 && s.geo_signals > 0 && " · "}
-            {s.geo_signals > 0 && `${s.geo_signals} geo`}
-          </div>
-        </div>
+        <InfoRow label="Signals" mono>
+          {s.bio_signals > 0 && `${s.bio_signals} bio`}
+          {s.bio_signals > 0 && s.geo_signals > 0 && " · "}
+          {s.geo_signals > 0 && `${s.geo_signals} geo`}
+        </InfoRow>
       )}
 
       {s.materials.length > 0 && (
-        <div>
-          <span className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo/80">Materials</span>
-          <div className="text-[var(--text-sm)] font-bold tracking-wider text-ed-holo">
-            {s.materials.join(" · ")}
-          </div>
-        </div>
+        <InfoRow label="Materials" valueClassName="max-w-[62%] leading-tight">
+          {s.materials.join(" · ")}
+        </InfoRow>
       )}
 
       {s.landmark_value > 0 && (
-        <div>
-          <span className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo/80">Value</span>
-          <div className="text-[var(--text-sm)] font-bold font-ed-mono text-ed-accent">
-            {formatCredits(s.landmark_value)}
-          </div>
-        </div>
+        <InfoRow label="Value" mono valueClassName="text-ed-accent">
+          {formatCredits(s.landmark_value)}
+        </InfoRow>
       )}
     </>
   );
@@ -154,15 +153,22 @@ export function ApproachBody({ ctxData, hideTitle }) {
         </div>
       )}
 
-      <div className="flex gap-[var(--space-lg)] items-start">
-        <BounceScroll className="w-[30%] max-h-[220px] overflow-hidden">
-          <div className="flex flex-col gap-[var(--space-sm)]">
-            <PlanetInfo data={data} loading={loading} error={error} />
+      <div className="flex gap-[var(--space-lg)] items-stretch">
+        <div className="w-[38%] shrink-0 border border-ed-holo-dim/30 bg-ed-panel/60 p-[var(--space-sm)] flex flex-col h-full">
+          <div className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim">Planet data</div>
+          <div className="flex-1 flex flex-col justify-between mt-[var(--space-sm)]">
+            <PlanetInfo data={data} loading={loading} error={error} bodyName={body} radius={ctxData?.planet_radius} />
           </div>
-        </BounceScroll>
+        </div>
 
-        <div className="w-[70%] flex items-center justify-center">
+        <div className="flex-1 flex flex-col items-center justify-center h-full">
           <ApproachGauge altitude={altitude} maxAlt={maxAlt} />
+          <div className="font-ed-mono font-bold text-ed-holo text-center leading-tight" style={{ fontSize: "clamp(20px, 2.2vw, 32px)" }}>
+            {altitude.toLocaleString()} m
+          </div>
+          <div className="font-ed-mono text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim mt-[var(--space-xs)]">
+            ALTITUDE · SPEED {Math.round(Number(ctxData?.speed) || 0)} m/s
+          </div>
         </div>
       </div>
     </div>

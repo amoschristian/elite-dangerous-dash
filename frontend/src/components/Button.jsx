@@ -67,6 +67,7 @@ export function Button({
   className = "",
   green = false,
   chargeSound = false,
+  ariaLabel,
 }) {
   const c = green ? colors.green : colors.orange;
   const Icon = icon || iconMap[label];
@@ -115,6 +116,7 @@ export function Button({
 
   return (
     <button
+      aria-label={ariaLabel || label || undefined}
       onClick={hold ? undefined : () => { playClick(); onClick(); }}
       onPointerDown={hold ? onDown : undefined}
       onPointerUp={hold ? onUp : undefined}
@@ -160,7 +162,7 @@ export function Button({
       )}
 
       <span className={`px-1 uppercase tracking-wider font-semibold leading-tight ${c.text} ${
-        wide ? "text-[var(--text-sm)]" : small ? "text-[var(--text-xs)]" : "text-[var(--text-sm)]"
+        wide ? "text-[var(--text-sm)]" : small ? "text-[clamp(8px,0.8vw,11px)] whitespace-nowrap max-w-full" : "text-[var(--text-sm)]"
       }`}>
         {label}
       </span>

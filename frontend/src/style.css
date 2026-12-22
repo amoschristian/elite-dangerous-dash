@@ -167,6 +167,32 @@ html, body {
     animation: combat-blink 1s ease-in-out infinite;
 }
 
+@keyframes ed-rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.ed-ring-spin {
+    transform-origin: center;
+    animation: ed-rotate 2.4s linear infinite;
+}
+
+@keyframes ed-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+}
+
+.ed-tunnel-pulse {
+    animation: ed-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ed-ring-spin,
+    .ed-tunnel-pulse {
+        animation: none;
+    }
+}
+
 @keyframes shield-blink {
     0%,
     100% {

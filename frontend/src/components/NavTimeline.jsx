@@ -1,5 +1,3 @@
-import { AutoScroll } from "./AutoScroll.jsx";
-
 const MAX_ROUTE_ITEMS = 10;
 
 function dotStyle(scoopable) {
@@ -33,13 +31,13 @@ export function NavTimeline({ navroute = [] }) {
         >
           {route.distance.toFixed(1)} LY
         </span>
-        <AutoScroll key={route.name} className="flex-1 min-w-0 text-[var(--text-md)] tracking-wider font-medium">{route.name}</AutoScroll>
+        <span className="flex-1 min-w-0 truncate text-[var(--text-md)] tracking-wider font-medium">{route.name}</span>
       </div>
     </div>
   );
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 gap-[var(--space-md)]">
+    <div className="flex flex-col flex-none gap-[var(--space-md)]">
       <div>
         <div className="text-[var(--text-xs)] uppercase tracking-widest font-semibold text-ed-holo-dim">
           Next Destination
@@ -57,7 +55,7 @@ export function NavTimeline({ navroute = [] }) {
           <div className="text-[var(--text-xs)] uppercase tracking-widest font-semibold text-ed-holo-dim">
             Route
           </div>
-          <div className="relative flex-1 min-h-0 overflow-y-auto hide-scrollbar">
+          <div className="relative max-h-[24vh] overflow-y-auto hide-scrollbar">
             <div
               className="absolute top-0 bottom-0 bg-ed-holo-dim/20"
               style={{

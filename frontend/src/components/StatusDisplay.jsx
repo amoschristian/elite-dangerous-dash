@@ -19,9 +19,9 @@ function contextTitle(ctx, ctxData) {
     case "docked":
       return <span className="text-[calc(var(--text-xl)*1.6)] font-bold tracking-wider text-ed-holo">DOCKED: {ctxData?.station || "Unknown"}</span>;
     case "docking":
-      return <span className="text-[calc(var(--text-xl)*1.6)] font-bold tracking-wider text-ed-accent">DOCKING — PROCEED TO PAD {ctxData?.landing_pad || "--"}</span>;
+      return <span className="text-[calc(var(--text-xl)*1.6)] font-bold tracking-wider text-ed-accent">DOCKING — PROCEED TO PAD {ctxData?.landing_pad != null && ctxData.landing_pad !== "" ? String(ctxData.landing_pad).padStart(2, "0") : "--"}</span>;
     case "docking_denied":
-      return <span className="text-[calc(var(--text-xl)*1.6)] font-bold tracking-wider text-ed-danger">DOCKING DENIED — {ctxData?.reason || "unknown"}</span>;
+      return <span className="text-[calc(var(--text-xl)*1.6)] font-bold tracking-wider text-ed-danger">DOCKING DENIED{ctxData?.reason_key ? ` — ${String(ctxData.reason_key).toUpperCase()}` : ctxData?.reason ? ` — ${ctxData.reason}` : ""}</span>;
     case "supercruise":
       return <span className="text-[calc(var(--text-xl)*1.6)] font-bold tracking-wider text-ed-holo">SUPERCRUISE → {ctxData?.destination || "Deep Space"}</span>;
     case "fsd_jump":
@@ -65,14 +65,14 @@ const contextBody = (ctx, ctxData, flags, fuelMain, fuelCap, hullHealth, extra) 
 
   switch (ctx) {
     case "docked":           return <Docked ctxData={ctxData} fuelPct={fuelPct} hullHealth={hullHealth} navroute={extra.navroute} missions={extra.missions} destinationName={extra.destinationName} destinationSystem={extra.destinationSystem} currentSystem={extra.currentSystem} legalState={extra.legalState} hideTitle />;
-    case "docking":          return <Docking ctxData={ctxData} gearDown={gearDown} lightsOn={lightsOn} hideTitle />;
+    case "docking":          return <Docking ctxData={ctxData} gearDown={gearDown} lightsOn={lightsOn} station={extra.station} speed={extra.speed} hideTitle />;
     case "docking_denied":   return <DockingDenied ctxData={ctxData} hideTitle />;
-    case "supercruise":      return <Supercruise ctxData={ctxData} hideTitle />;
+    case "supercruise":      return <Supercruise ctxData={ctxData} navroute={extra.navroute} hideTitle />;
     case "fsd_jump":         return <FsdJump ctxData={ctxData} hideTitle />;
     case "fsd_charging":     return <FsdCharging ctxData={ctxData} hideTitle />;
     case "fsd_cooldown":     return null;
-    case "danger":           return <Danger ctxData={ctxData} hideTitle />;
-    case "low_fuel":         return <LowFuel ctxData={ctxData} hideTitle />;
+    case "danger":           return <Danger ctxData={ctxData} hullHealth={hullHealth} shieldsUp={extra.shieldsUp} flags={flags} hideTitle />;
+    case "low_fuel":         return <LowFuel ctxData={ctxData} navroute={extra.navroute} hideTitle />;
     case "fuel_scooping":    return <FuelScooping ctxData={ctxData} hideTitle />;
     case "approach_body":    return <ApproachBody key={`${ctxData?.body ?? ""}:${ctxData?.body_id ?? ""}`} ctxData={ctxData} hideTitle />;
     case "approach_settlement": return <ApproachSettlement ctxData={ctxData} hideTitle />;
@@ -106,6 +106,9 @@ export function StatusDisplay({ data }) {
     destinationSystem: data?.status?.Destination?.System ?? 0,
     currentSystem: data?.state?.location?.system?.StarSystemAddress ?? 0,
     legalState: legal,
+    station: data?.state?.location?.station ?? "",
+    speed: data?.status?.Speed ?? 0,
+    shieldsUp: flags?.is_shields_up ?? false,
   };
 
   const title = contextTitle(ctx, ctxData);

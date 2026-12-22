@@ -79,17 +79,25 @@ export function Normal({ ctxData, hideTitle }) {
               Factions
             </div>
             <div className="flex flex-col gap-[var(--space-xs)]">
-              {factions.slice(0, 5).map((f, i) => (
-                <div key={i} className="flex items-center gap-[var(--space-sm)] text-[var(--text-md)] text-ed-holo">
-                  <span className="truncate">{f.name}</span>
-                  <span className="shrink-0 font-ed-mono text-[var(--text-xs)] text-ed-holo/70">
-                    {(f.influence * 100).toFixed(1)}%
-                  </span>
-                  {f.activeStates.length > 0 && (
-                    <span className="shrink-0 text-[var(--text-xxs)] uppercase tracking-wider text-ed-accent/80">
-                      {f.activeStates.join(" · ")}
+              {factions.slice(0, 3).map((f, i) => (
+                <div key={i} className="flex flex-col gap-[var(--space-xs)]">
+                  <div className="flex items-center gap-[var(--space-sm)] text-[var(--text-md)] text-ed-holo">
+                    <span className="flex-1 min-w-0 truncate">{f.name}</span>
+                    <span className="shrink-0 font-ed-mono text-[var(--text-xs)] text-ed-holo/70">
+                      {(f.influence * 100).toFixed(1)}%
                     </span>
-                  )}
+                    {f.activeStates.length > 0 && (
+                      <span className="shrink-0 text-[var(--text-xxs)] uppercase tracking-wider text-ed-accent/80">
+                        {f.activeStates.join(" · ")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="h-[var(--space-xs)] bg-ed-holo-dim/20">
+                    <div
+                      className="h-full bg-ed-holo"
+                      style={{ width: `${Math.min(100, Math.max(0, f.influence * 100))}%` }}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -97,15 +105,16 @@ export function Normal({ ctxData, hideTitle }) {
         )}
 
         {controllingFaction && (
-          <div className="text-[var(--text-md)] text-ed-holo mt-[var(--space-md)]">
-            <span className="uppercase tracking-wider text-[var(--text-xs)] text-ed-holo/60">CONTROLLING</span>
-            <br />
-            <span>{controllingFaction}</span>
-            {controllingFactionState && (
-              <span className="text-ed-accent ml-[var(--space-sm)] text-[var(--text-xs)] uppercase tracking-wider">
-                ({controllingFactionState})
-              </span>
-            )}
+          <div className="flex items-baseline justify-between gap-[var(--space-sm)] text-[var(--text-md)] text-ed-holo mt-[var(--space-md)]">
+            <span className="shrink-0 uppercase tracking-wider text-[var(--text-xs)] text-ed-holo/60">Controlling</span>
+            <span className="truncate text-right">
+              {controllingFaction}
+              {controllingFactionState && (
+                <span className="text-ed-accent ml-[var(--space-sm)] text-[var(--text-xs)] uppercase tracking-wider">
+                  ({controllingFactionState})
+                </span>
+              )}
+            </span>
           </div>
         )}
 

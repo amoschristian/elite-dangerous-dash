@@ -57,6 +57,15 @@ export function Dashboard() {
     };
   }, []);
 
+  const loadout = data?.state?.loadout ?? {};
+  const hullPct = loadout.hull_health != null ? Math.round(Number(loadout.hull_health) * 100) : null;
+  const cargoCap = Number(loadout.cargo_capacity) || 0;
+  const cargoNow = Number(data?.status?.Cargo) || 0;
+  const missions = Array.isArray(data?.state?.missions) ? data.state.missions : [];
+  const scActive = !!data?.status?.Flags?.is_supercruise;
+  const hsActive = !!data?.status?.Flags?.is_fsd_jumping
+    || (data?.context?.context === "fsd_charging" && data?.context?.data?.jump_type === "Hyperspace");
+
   return (
     <div className="scanlines flex flex-col h-full w-full font-ed overflow-hidden bg-ed-bg text-ed-holo">
       <main className="flex flex-row h-full p-[var(--space-lg)] gap-[var(--space-lg)]">
@@ -74,12 +83,80 @@ export function Dashboard() {
                     {data?.state?.location?.system?.StarSystem}
                   </div>
                   <NavTimeline navroute={data?.navroute} />
+
+                  <div className="mt-[var(--space-md)]">
+                    <div className="text-[var(--text-xs)] uppercase font-semibold text-ed-holo-dim">Ship</div>
+                    <div className="flex items-baseline justify-between gap-[var(--space-sm)] mt-[var(--space-xs)]">
+                      <span className="truncate text-[var(--text-sm)] font-semibold tracking-wider">{loadout.ship_name?.trim() || loadout.ship || "—"}</span>
+                      <span className="shrink-0 font-ed-mono text-[var(--text-xs)] text-ed-holo">
+                        HULL {hullPct != null ? `${hullPct}%` : "—"}
+                      </span>
+                    </div>
+                    <div className="h-[var(--space-xs)] bg-ed-holo-dim/20 mt-[var(--space-xs)]">
+                      <div
+                        className={`h-full ${hullPct != null && hullPct < 50 ? "bg-ed-warning" : "bg-ed-green"}`}
+                        style={{ width: `${hullPct ?? 0}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between mt-[var(--space-xs)] text-[var(--text-xs)] font-ed-mono text-ed-holo-dim">
+                      <span>CARGO</span>
+                      <span>{cargoNow.toFixed(1)} T{cargoCap > 0 ? ` / ${cargoCap} T` : ""}</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-[var(--space-md)]">
+                    <div className="text-[var(--text-xs)] uppercase font-semibold text-ed-holo-dim">Active Missions</div>
+                    {missions.length === 0 ? (
+                      <div className="mt-[var(--space-xs)] border border-ed-holo-dim/20 bg-ed-panel/60 px-[var(--space-sm)] py-[var(--space-xs)] text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim/60">
+                        No active missions
+                      </div>
+                    ) : (
+                      missions.slice(0, 2).map((m, i) => (
+                        <div key={i} className="mt-[var(--space-xs)] border border-ed-holo-dim/20 bg-ed-panel/60 px-[var(--space-sm)] py-[var(--space-xs)] min-w-0">
+                          <div className="truncate text-[var(--text-sm)] text-ed-holo">{m.LocalisedName || m.Name || "Mission"}</div>
+                          <div className="flex justify-between gap-[var(--space-sm)] text-[var(--text-xs)] text-ed-holo-dim mt-[var(--space-xs)]">
+                            <span className="truncate">{m.DestinationSystem ? `→ ${m.DestinationSystem}` : ""}</span>
+                            {m.Reward != null && <span className="shrink-0 font-ed-mono">{Number(m.Reward).toLocaleString()} CR</span>}
+                          </div>
+                        </div>
+                      )))}
+                  </div>
                 </>
               )}
 
               {infoTab === "cargo" && (
-                <div className="flex-1 flex items-center justify-center text-ed-holo-dim/40 text-[var(--text-sm)] uppercase tracking-widest">
-                  Cargo — coming soon
+                <div className="flex-1 min-h-0 flex flex-col">
+                  <div className="text-[var(--text-xs)] uppercase font-semibold text-ed-holo-dim">Cargo</div>
+                  <div className="flex justify-between font-ed-mono text-[var(--text-sm)] mt-[var(--space-xs)]">
+                    <span>{cargoNow.toFixed(1)} T</span>
+                    {cargoCap > 0 && <span className="text-ed-holo-dim">/ {cargoCap} T</span>}
+                  </div>
+                  {cargoCap > 0 && (
+                    <div className="h-[var(--space-xs)] bg-ed-holo-dim/20 mt-[var(--space-xs)]">
+                      <div className="h-full bg-ed-holo" style={{ width: `${Math.min(100, (cargoNow / cargoCap) * 100)}%` }} />
+                    </div>
+                  )}
+                  {data?.status?.Flags?.is_cargo_scoop_deployed !== undefined && (
+                    <div className="text-[var(--text-xs)] uppercase tracking-widest text-ed-holo-dim mt-[var(--space-sm)]">
+                      Scoop: {data.status.Flags.is_cargo_scoop_deployed ? "Deployed" : "Stowed"}
+                    </div>
+                  )}
+                  <div className="text-[var(--text-xs)] uppercase font-semibold text-ed-holo-dim mt-[var(--space-md)]">
+                    Active Missions ({missions.length})
+                  </div>
+                  <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar flex flex-col gap-[var(--space-xs)] mt-[var(--space-xs)]">
+                    {missions.length === 0 ? (
+                      <div className="text-[var(--text-sm)] text-ed-holo-dim/60 uppercase tracking-widest">No active missions</div>
+                    ) : missions.map((m, i) => (
+                      <div key={i} className="border border-ed-holo-dim/20 bg-ed-panel/60 px-[var(--space-sm)] py-[var(--space-xs)] min-w-0">
+                        <div className="truncate text-[var(--text-sm)] text-ed-holo">{m.LocalisedName || m.Name || "Mission"}</div>
+                        <div className="flex justify-between gap-[var(--space-sm)] text-[var(--text-xs)] text-ed-holo-dim mt-[var(--space-xs)]">
+                          <span className="truncate">{m.DestinationSystem ? `→ ${m.DestinationSystem}` : ""}</span>
+                          {m.Reward != null && <span className="shrink-0 font-ed-mono">{Number(m.Reward).toLocaleString()} CR</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -182,8 +259,8 @@ export function Dashboard() {
               <div className="shrink-0 border-t border-ed-holo-dim/20 px-[var(--space-md)] pt-[var(--space-sm)]">
                 <div className="grid grid-cols-8 gap-[var(--space-xs)]">
                   {[
-                    { key: "sc", label: "SC", active: true },
-                    { key: "hs", label: "HS", active: true },
+                    { key: "sc", label: "SC", active: scActive },
+                    { key: "hs", label: "HS", active: hsActive },
                     { key: "lg", label: "LG", active: data?.status?.Flags?.is_landing_gear_down },
                     { key: "lt", label: "LT", active: data?.status?.Flags?.is_lights_on },
                     { key: "hp", label: "HP", active: data?.status?.Flags?.is_hardpoints_deployed },
@@ -205,13 +282,13 @@ export function Dashboard() {
 
               {/* ── Buttons + Shield + M.Lock → Sticky ── */}
               <div className="shrink-0 px-[var(--space-md)] pb-[var(--space-sm)] grid grid-cols-8 gap-[var(--space-xs)]">
-                <Button label="" icon={Globe} onClick={data?.status?.Flags?.is_fsd_cooldown ? undefined : () => keypress("supercruise")} active={!data?.status?.Flags?.is_fsd_cooldown} small green className="!w-auto !h-[4.5vw] !min-h-0" />
-                <Button label="" icon={Rocket} onClick={data?.status?.Flags?.is_fsd_cooldown ? undefined : () => keypress("hyperspace")} active={!data?.status?.Flags?.is_fsd_cooldown} small green className="!w-auto !h-[4.5vw] !min-h-0" />
-                <Button label="" icon={PlaneLanding} onClick={() => keypress("landing_gear")} active={data?.status?.Flags?.is_landing_gear_down} small className="!w-auto !h-[4.5vw] !min-h-0" />
-                <Button label="" icon={Sun} onClick={() => keypress("lights")} active={data?.status?.Flags?.is_lights_on} small className="!w-auto !h-[4.5vw] !min-h-0" />
-                <Button label="" icon={Sword} onClick={() => keypress("hardpoint")} active={data?.status?.Flags?.is_hardpoints_deployed} small className="!w-auto !h-[4.5vw] !min-h-0" />
-                <Button label="" icon={VolumeX} onClick={() => keypress("silent_running")} active={data?.status?.Flags?.is_silent_running} small className="!w-auto !h-[4.5vw] !min-h-0" />
-                <div className={`h-[4.5vw] border transition-colors flex items-center justify-center ${
+                <Button label="SC" ariaLabel="Supercruise" icon={Globe} onClick={data?.status?.Flags?.is_fsd_cooldown ? undefined : () => keypress("supercruise")} active={scActive} small green className="!w-auto !h-[4.5vw] !min-h-0" />
+                <Button label="HS" ariaLabel="Hyperspace" icon={Rocket} onClick={data?.status?.Flags?.is_fsd_cooldown ? undefined : () => keypress("hyperspace")} active={hsActive} small green className="!w-auto !h-[4.5vw] !min-h-0" />
+                <Button label="GEAR" ariaLabel="Landing gear" icon={PlaneLanding} onClick={() => keypress("landing_gear")} active={data?.status?.Flags?.is_landing_gear_down} small className="!w-auto !h-[4.5vw] !min-h-0" />
+                <Button label="LIGHTS" ariaLabel="Lights" icon={Sun} onClick={() => keypress("lights")} active={data?.status?.Flags?.is_lights_on} small className="!w-auto !h-[4.5vw] !min-h-0" />
+                <Button label="HARDPOINTS" ariaLabel="Hardpoints" icon={Sword} onClick={() => keypress("hardpoint")} active={data?.status?.Flags?.is_hardpoints_deployed} small className="!w-auto !h-[4.5vw] !min-h-0" />
+                <Button label="SILENT" ariaLabel="Silent running" icon={VolumeX} onClick={() => keypress("silent_running")} active={data?.status?.Flags?.is_silent_running} small className="!w-auto !h-[4.5vw] !min-h-0" />
+                <div className={`h-[4.5vw] border transition-colors flex flex-col items-center justify-center gap-[var(--space-xs)] ${
                   data?.status?.Flags?.is_shields_up
                     ? "border-ed-accent bg-ed-accent/20 shadow-[0_0_8px_rgba(0,212,255,0.4)]"
                     : "border-ed-danger/50 bg-ed-danger/10 animate-pulse"
@@ -219,8 +296,9 @@ export function Dashboard() {
                   <div className={`w-[1.2vw] h-[1.2vw] rounded-full ${
                     data?.status?.Flags?.is_shields_up ? "bg-ed-accent" : "bg-ed-danger"
                   }`} />
+                  <span className={`text-[var(--text-xxs)] uppercase tracking-widest ${data?.status?.Flags?.is_shields_up ? "text-ed-accent" : "text-ed-holo-dim"}`}>SHLD</span>
                 </div>
-                <div className={`h-[4.5vw] border transition-colors flex items-center justify-center ${
+                <div className={`h-[4.5vw] border transition-colors flex flex-col items-center justify-center gap-[var(--space-xs)] ${
                   data?.status?.Flags?.is_fsd_mass_locked
                     ? "border-ed-holo bg-ed-holo/20 animate-pulse"
                     : "border-ed-holo-dim/20 bg-ed-holo-dim/5"
@@ -228,6 +306,7 @@ export function Dashboard() {
                   <div className={`w-[1.2vw] h-[1.2vw] rounded-full ${
                     data?.status?.Flags?.is_fsd_mass_locked ? "bg-ed-holo shadow-[0_0_6px_rgba(255,127,42,0.6)]" : "bg-ed-holo-dim/30"
                   }`} />
+                  <span className={`text-[var(--text-xxs)] uppercase tracking-widest ${data?.status?.Flags?.is_fsd_mass_locked ? "text-ed-holo" : "text-ed-holo-dim"}`}>M.LOCK</span>
                 </div>
               </div>
             </div>

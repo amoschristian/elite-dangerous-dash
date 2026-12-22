@@ -78,6 +78,7 @@ class StateService:
                 "is_granted": False,
                 "landing_pad": "",
                 "reason": "",
+                "reason_key": "",
             },
             "docked": {
                 "station_name": "",
@@ -123,6 +124,7 @@ class StateService:
         self._cache["docking"]["is_granted"] = False
         self._cache["docking"]["landing_pad"] = ""
         self._cache["docking"]["reason"] = ""
+        self._cache["docking"]["reason_key"] = ""
 
     def _clear_jump(self) -> None:
         self._cache["jump"].update({
@@ -214,6 +216,7 @@ class StateService:
             self._cache["loadout"]["ship_name"] = event["ShipName"]
             self._cache["loadout"]["ship_id"] = event["ShipIdent"]
             self._cache["loadout"]["rebuy"] = event["Rebuy"]
+            self._cache["loadout"]["cargo_capacity"] = event.get("CargoCapacity", 0) or 0
             self._cache["loadout"]["fuel_capacity"] = event.get("FuelCapacity", {}).get("Main", 0.0) or 0.0
             self._cache["loadout"]["hull_health"] = event.get("HullHealth", 1.0)
         elif event_type in ("Mission", "Missions"):
@@ -248,11 +251,13 @@ class StateService:
             self._clear_docking()
         elif event_type == "DockingDenied":
             self._cache["docking"]["is_granted"] = False
+            self._cache["docking"]["reason_key"] = event.get("Reason", "")
             self._cache["docking"]["reason"] = DOCKING_DENIED_REASONS.get(event.get("Reason", ""), "Unknown reason")
         elif event_type == "DockingGranted":
             self._cache["docking"]["is_granted"] = True
             self._cache["docking"]["landing_pad"] = event.get("LandingPad", "")
             self._cache["docking"]["reason"] = ""
+            self._cache["docking"]["reason_key"] = ""
         elif event_type == "DockingCancelled":
             self._clear_docking()
 

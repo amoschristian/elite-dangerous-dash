@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from services.context_service import ContextService
+from services.navroute_service import NavRouteService
 from services.state_service import StateService
 from services.status_service import StatusService
 
@@ -120,6 +121,61 @@ class TestContextSwitching(unittest.TestCase):
             self.assertEqual(state.get_cache()["location"]["system"]["StarSystem"], "SystemOne")
             state.handle(p2)
             self.assertEqual(state.get_cache()["location"]["system"]["StarSystem"], "SystemTwo")
+
+    def test_navroute_leg_distances(self):
+        svc = NavRouteService()
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "NavRoute.json"
+            path.write_text(json.dumps({"Route": [
+                {"StarSystem": "A", "StarClass": "G", "StarPos": [0, 0, 0]},
+                {"StarSystem": "B", "StarClass": "TTS", "StarPos": [3, 4, 0]},
+                {"StarSystem": "C", "StarClass": "K", "StarPos": [3, 4, 12]},
+            ]}))
+            svc.handle(path)
+            cache = svc.get_cache()
+            self.assertEqual([r["name"] for r in cache], ["B", "C"])
+            self.assertEqual([r["distance"] for r in cache], [5.0, 12.0])
+
+    def test_denied_reason_key_flow(self):
+        state = StateService()
+        state._on_event({"event": "DockingDenied", "Reason": "Distance"})
+        ctx = ContextService(Stub({"Flags": {}}), state)
+        ctx.handle()
+        self.assertEqual(ctx.get_cache()["context"], "docking_denied")
+        self.assertEqual(ctx.get_cache()["data"]["reason_key"], "Distance")
+        state._on_event({"event": "SupercruiseExit"})
+        self.assertEqual(state.get_cache()["docking"]["reason_key"], "")
+
+    def test_loadout_cargo_capacity(self):
+        state = StateService()
+        state._on_event({
+            "event": "Loadout", "Ship": "hauler", "ShipName": "Bus",
+            "ShipIdent": "BL-20H", "Rebuy": 6721, "CargoCapacity": 42,
+        })
+        self.assertEqual(state.get_cache()["loadout"]["cargo_capacity"], 42)
+
+    def test_fsd_charging_fallback_without_jump_type(self):
+        state = StateService()
+        state._on_event({
+            "event": "Location", "StarSystem": "HIP 97950",
+            "SystemAddress": 12345, "StarPos": [0, 0, 0],
+        })
+        # (a) in-system target (dest == current system) -> Supercruise
+        status = Stub({
+            "Flags": {"is_fsd_charging": True},
+            "Destination": {"Name": "Somewhere Local", "System": 12345},
+        })
+        ctx = ContextService(status, state)
+        ctx.handle()
+        self.assertEqual(ctx.get_cache()["data"]["jump_type"], "Supercruise")
+        # (b) different system -> Hyperspace
+        status = Stub({
+            "Flags": {"is_fsd_charging": True},
+            "Destination": {"Name": "Rainbinan", "System": 99999},
+        })
+        ctx = ContextService(status, state)
+        ctx.handle()
+        self.assertEqual(ctx.get_cache()["data"]["jump_type"], "Hyperspace")
 
 
 if __name__ == "__main__":

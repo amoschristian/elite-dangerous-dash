@@ -53,7 +53,11 @@ class ContextService:
             if jump_type in ("Hyperspace", "Supercruise"):
                 is_hyperspace = jump_type == "Hyperspace"
             else:
-                is_hyperspace = bool(dest_system)
+                current_addr = state.get("location", {}).get("system", {}).get("StarSystemAddress", 0)
+                if dest_system and current_addr:
+                    is_hyperspace = dest_system != current_addr
+                else:
+                    is_hyperspace = bool(dest_system)
             self._cache["context"] = "fsd_charging"
             self._cache["data"] = {
                 "destination": destination.get("Name", ""),
@@ -79,6 +83,8 @@ class ContextService:
             self._cache["context"] = "docking_denied"
             self._cache["data"] = {
                 "reason": docking.get("reason"),
+                "reason_key": docking.get("reason_key", ""),
+                "station": location.get("station", "") or docked.get("station_name", ""),
             }
 
         elif docking.get("is_granted"):
