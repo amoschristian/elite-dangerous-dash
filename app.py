@@ -181,11 +181,6 @@ async def websocket_endpoint(ws: WebSocket):
                 _ws_clients.remove(ws)
 
 
-@app.get("/action")
-def action_endpoint(action: str):
-    keypress_service.handle(action)
-
-
 @app.get("/shutdown")
 def shutdown():
     os._exit(0)
