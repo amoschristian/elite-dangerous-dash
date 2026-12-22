@@ -33,6 +33,7 @@ def _parse_factions(factions: list) -> list[dict]:
 class StateService:
     def __init__(self) -> None:
         self._last_position: int = 0
+        self._current_path = None
         self._cache: dict = {
             "location": {
                 "system": {
@@ -95,6 +96,10 @@ class StateService:
         }
 
     def handle(self, path: Path) -> None:
+        resolved = Path(path).resolve()
+        if resolved != self._current_path:
+            self._current_path = resolved
+            self._last_position = 0
         with open(path) as f:
             file_size = path.stat().st_size
             if file_size < self._last_position:
@@ -105,24 +110,37 @@ class StateService:
                 line = line.strip()
                 if not line:
                     continue
-
-                event = json.loads(line)
-                log_journal_event(line)
-                self._on_event(event)
+                try:
+                    event = json.loads(line)
+                    log_journal_event(line)
+                    self._on_event(event)
+                except (json.JSONDecodeError, KeyError, TypeError, AttributeError, ValueError):
+                    continue
 
             self._last_position = f.tell()
+
+    def _clear_docking(self) -> None:
+        self._cache["docking"]["is_granted"] = False
+        self._cache["docking"]["landing_pad"] = ""
+        self._cache["docking"]["reason"] = ""
+
+    def _clear_jump(self) -> None:
+        self._cache["jump"].update({
+            "type": "",
+            "star_system": "",
+            "star_class": "",
+            "system_address": 0,
+        })
 
     def _clear_approach_state(self) -> None:
         """Reset approach, docking, and docked caches to defaults."""
         self._cache["approach_body"]["name"] = ""
         self._cache["approach_settlement"]["name"] = ""
-        self._cache["approach_settlement"]["services"] = ""
+        self._cache["approach_settlement"]["services"] = []
         self._cache["approach_settlement"]["economy"] = ""
         self._cache["approach_settlement"]["lat"] = 0.0
         self._cache["approach_settlement"]["lon"] = 0.0
-        self._cache["docking"]["is_granted"] = False
-        self._cache["docking"]["landing_pad"] = ""
-        self._cache["docking"]["reason"] = ""
+        self._clear_docking()
 
     def _clear_docked_state(self) -> None:
         """Clear docked station info (undock / supercruise / jump)."""
@@ -130,12 +148,14 @@ class StateService:
         self._cache["docked"]["station_name"] = ""
         self._cache["docked"]["station_type"] = ""
         self._cache["docked"]["station_faction"] = ""
-        self._cache["docked"]["station_services"] = ""
+        self._cache["docked"]["station_services"] = []
         self._cache["docked"]["station_government"] = ""
         self._cache["docked"]["station_economy"] = ""
 
     def _on_event(self, event: dict) -> None:
-        event_type = event["event"]
+        event_type = event.get("event", "")
+        if not event_type:
+            return
 
         # Static Events
         if event_type == "Location":
@@ -182,6 +202,7 @@ class StateService:
             loc["factionState"] = event.get("SystemFaction", {}).get("FactionState", "")
             loc["factions"] = _parse_factions(event.get("Factions", []))
             self._clear_docked_state()
+            self._clear_jump()
         elif event_type == "StartJump":
             jump = self._cache["jump"]
             jump["type"] = event.get("JumpType", "")
@@ -195,8 +216,8 @@ class StateService:
             self._cache["loadout"]["rebuy"] = event["Rebuy"]
             self._cache["loadout"]["fuel_capacity"] = event.get("FuelCapacity", {}).get("Main", 0.0) or 0.0
             self._cache["loadout"]["hull_health"] = event.get("HullHealth", 1.0)
-        elif event_type == "Mission":
-            self._cache["missions"] = event["Active"]
+        elif event_type in ("Mission", "Missions"):
+            self._cache["missions"] = event.get("Active", [])
 
         # Combat Events
         elif event_type == "ShipTargeted":
@@ -204,45 +225,50 @@ class StateService:
 
         # Planetary Approach
         elif event_type == "ApproachBody":
-            self._cache["approach_body"]["name"] = event["Body"]
+            self._cache["approach_body"]["name"] = event.get("Body", "")
             self._cache["approach_body"]["body_id"] = event.get("BodyID", 0)
             self._cache["approach_settlement"]["name"] = ""
+            self._clear_docking()
         elif event_type == "ApproachSettlement":
             self._cache["approach_body"]["name"] = ""
-            self._cache["approach_settlement"]["name"] = event["Name"]
-            self._cache["approach_settlement"]["services"] = event["StationServices"]
-            self._cache["approach_settlement"]["economy"] = event["StationEconomy_Localised"]
+            self._cache["approach_settlement"]["name"] = event.get("Name", "")
+            self._cache["approach_settlement"]["services"] = event.get("StationServices", [])
+            self._cache["approach_settlement"]["economy"] = event.get("StationEconomy_Localised", "")
             self._cache["approach_settlement"]["lat"] = event.get("Latitude", 0.0)
             self._cache["approach_settlement"]["lon"] = event.get("Longitude", 0.0)
         elif event_type in ("SupercruiseEntry", "LeaveBody"):
             self._clear_docked_state()
+            self._clear_jump()
+        elif event_type == "SupercruiseExit":
+            self._clear_docking()
+            self._clear_jump()
 
         # Docking Process
+        elif event_type == "DockingRequested":
+            self._clear_docking()
         elif event_type == "DockingDenied":
             self._cache["docking"]["is_granted"] = False
-            self._cache["docking"]["reason"] = DOCKING_DENIED_REASONS.get(event["Reason"], "Unknown reason")
+            self._cache["docking"]["reason"] = DOCKING_DENIED_REASONS.get(event.get("Reason", ""), "Unknown reason")
         elif event_type == "DockingGranted":
             self._cache["docking"]["is_granted"] = True
-            self._cache["docking"]["landing_pad"] = event["LandingPad"]
+            self._cache["docking"]["landing_pad"] = event.get("LandingPad", "")
             self._cache["docking"]["reason"] = ""
         elif event_type == "DockingCancelled":
-            self._cache["docking"]["is_granted"] = False
-            self._cache["docking"]["landing_pad"] = ""
-            self._cache["docking"]["reason"] = ""
+            self._clear_docking()
 
         # Docked and Undocked
         elif event_type == "Docked":
             self._clear_approach_state()
             self._cache["location"]["system"]["StarSystem"] = event.get("StarSystem", self._cache["location"]["system"]["StarSystem"])
             self._cache["location"]["system"]["StarSystemAddress"] = event.get("SystemAddress", self._cache["location"]["system"]["StarSystemAddress"])
-            self._cache["location"]["station"] = event["StationName"]
+            self._cache["location"]["station"] = event.get("StationName", "")
             docked = self._cache["docked"]
-            docked["station_name"] = event["StationName"]
-            docked["station_type"] = event["StationType"]
-            docked["station_faction"] = event["StationFaction"]["Name"]
-            docked["station_services"] = event["StationServices"]
-            docked["station_government"] = event["StationGovernment_Localised"]
-            docked["station_economy"] = event["StationEconomy_Localised"]
+            docked["station_name"] = event.get("StationName", "")
+            docked["station_type"] = event.get("StationType", "")
+            docked["station_faction"] = (event.get("StationFaction") or {}).get("Name", "")
+            docked["station_services"] = event.get("StationServices", [])
+            docked["station_government"] = event.get("StationGovernment_Localised", "")
+            docked["station_economy"] = event.get("StationEconomy_Localised", "")
         elif event_type == "Undocked":
             self._clear_docked_state()
 

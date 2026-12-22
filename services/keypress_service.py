@@ -116,6 +116,12 @@ if _is_windows:
         user32.keybd_event(shift_vk, shift_scan, KEYEVENTF_KEYUP, 0)
 
 
+else:
+
+    def refocus_elite():
+        return None
+
+
 def handle(action: str):
     if not _is_windows:
         return

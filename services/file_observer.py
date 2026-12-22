@@ -1,3 +1,4 @@
+import fnmatch
 from pathlib import Path
 from typing import Callable
 import time
@@ -7,21 +8,36 @@ from watchdog.observers import Observer
 
 
 class _FileObserver(FileSystemEventHandler):
-    def __init__(self, target_file: Path, callback: Callable) -> None:
-        self.target_file = target_file.resolve()
+    def __init__(self, target_file: Path = None, callback: Callable = None, pattern: str = None) -> None:
+        self.target_file = target_file.resolve() if target_file is not None else None
+        self.pattern = pattern
         self.callback = callback
 
-    def on_modified(self, event) -> None:
+    def _matches(self, path: Path) -> bool:
+        if self.pattern is not None:
+            return fnmatch.fnmatch(path.name, self.pattern)
+        return path == self.target_file
+
+    def _handle(self, event) -> None:
         if event.is_directory:
             return
 
         time.sleep(0.1)
         path = Path(event.src_path).resolve()
 
-        if path != self.target_file:
+        if not self._matches(path):
             return
 
-        self.callback(path)
+        try:
+            self.callback(path)
+        except Exception as e:
+            print(f"file_observer callback error for {path}: {e}")
+
+    def on_modified(self, event) -> None:
+        self._handle(event)
+
+    def on_created(self, event) -> None:
+        self._handle(event)
 
 
 class FileWatcher:
@@ -32,6 +48,13 @@ class FileWatcher:
         self._observer.schedule(
             _FileObserver(path, callback),
             str(path.parent),
+            recursive=False,
+        )
+
+    def watch_pattern(self, directory: Path, pattern: str, callback: Callable) -> None:
+        self._observer.schedule(
+            _FileObserver(callback=callback, pattern=pattern),
+            str(directory),
             recursive=False,
         )
 

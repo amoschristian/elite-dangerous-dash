@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { Button } from "../Button.jsx";
 import { playClick } from "../../sound.js";
+import { API_BASE } from "../../api.js";
 
 const STATUS_COLOR = {
   "OK":     "text-ed-green",
@@ -153,7 +154,7 @@ export function Docked({ ctxData, fuelPct, hullHealth, navroute, missions, desti
             Ready for Departure
           </div>
           <div className="mt-[var(--space-md)]">
-            <Button label="RESET" onClick={() => { setAcknowledged(false); fetch("http://127.0.0.1:8000/focus"); }} small />
+            <Button label="RESET" onClick={() => { setAcknowledged(false); fetch(`${API_BASE}/focus`); }} small />
           </div>
         </div>
 
@@ -202,10 +203,10 @@ export function Docked({ ctxData, fuelPct, hullHealth, navroute, missions, desti
               ? "border-ed-warning/30 bg-ed-warning/5 hover:border-ed-warning/60 hover:bg-ed-warning/10"
               : "border-ed-green/30 bg-ed-green/5 hover:border-ed-green/60 hover:bg-ed-green/10"
           }`}
-          onClick={() => { playClick(); setAcknowledged(true); fetch("http://127.0.0.1:8000/focus"); }}
+          onClick={() => { playClick(); setAcknowledged(true); fetch(`${API_BASE}/focus`); }}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { playClick(); setAcknowledged(true); fetch("http://127.0.0.1:8000/focus"); } }}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { playClick(); setAcknowledged(true); fetch(`${API_BASE}/focus`); } }}
         >
           <span className="text-[var(--text-md)] font-bold tracking-[0.3em] uppercase text-ed-holo">
             ACKNOWLEDGE

@@ -1,3 +1,4 @@
+import copy
 from pathlib import Path
 
 from .base import load_json
@@ -46,15 +47,17 @@ class StatusService:
 
     def handle(self, path: Path) -> None:
         status = load_json(path)
-        flags = status.get("Flags", 0)
+        if not status:
+            return
 
         if status != self._last_raw:
-            self._last_raw = status
+            self._last_raw = copy.deepcopy(status)
             log_status_update(status)
 
-        if flags:
-            status["Flags"] = self._decode_flags(flags)
-            self._cache = status
+        if "Flags" in status:
+            flags = status["Flags"]
+            decoded = self._decode_flags(flags) if isinstance(flags, int) else flags
+            self._cache = {**status, "Flags": decoded}
 
     @staticmethod
     def _decode_flags(flags: int) -> dict[str, bool]:

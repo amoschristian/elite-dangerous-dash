@@ -49,7 +49,11 @@ class ContextService:
             destination = status.get("Destination", {})
             jump = state.get("jump", {})
             dest_system = destination.get("System", 0)
-            is_hyperspace = bool(dest_system) if dest_system else jump.get("type") == "Hyperspace"
+            jump_type = jump.get("type", "")
+            if jump_type in ("Hyperspace", "Supercruise"):
+                is_hyperspace = jump_type == "Hyperspace"
+            else:
+                is_hyperspace = bool(dest_system)
             self._cache["context"] = "fsd_charging"
             self._cache["data"] = {
                 "destination": destination.get("Name", ""),

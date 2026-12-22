@@ -4,11 +4,10 @@ import { Button } from "../../components/Button.jsx";
 import { Globe, Rocket, Sword, PlaneLanding, Sun, VolumeX, Navigation, Package, Settings } from "lucide-preact";
 import { NavTimeline } from "../../components/NavTimeline.jsx";
 import { StatusDisplay } from "../../components/StatusDisplay.jsx";
-
-const API = "http://127.0.0.1:8000";
+import { API_BASE, WS_URL } from "../../api.js";
 
 const keypress = (action) => {
-  fetch(`${API}/action?action=${action}`, { method: "GET" });
+  fetch(`${API_BASE}/action?action=${action}`, { method: "GET" });
 };
 
 export function Dashboard() {
@@ -18,27 +17,43 @@ export function Dashboard() {
 
   const toggleMode = () => {
     const endpoint = isKiosk ? "/window/windowed" : "/window/kiosk";
-    fetch(`${API}${endpoint}`);
+    fetch(`${API_BASE}${endpoint}`);
     setIsKiosk(!isKiosk);
   };
 
   useEffect(() => {
-    let cancelled = false;
-    const ws = new WebSocket(`ws://127.0.0.1:8000/ws`);
-
-    ws.onmessage = (e) => {
+    let cancelled = false, timer, ws;
+    let delay = 1000;
+    const connect = () => {
       if (cancelled) return;
-      const d = JSON.parse(e.data);
-      setData(d);
-    };
+      ws = new WebSocket(WS_URL);
 
-    ws.onerror = () => {
-      fetch(`${API}/`).then(r => r.json()).then(d => { if (!cancelled) setData(d); }).catch(() => {});
+      ws.onopen = () => { delay = 1000; };
+
+      ws.onmessage = (e) => {
+        if (cancelled) return;
+        const d = JSON.parse(e.data);
+        setData(d);
+      };
+
+      ws.onerror = () => {
+        fetch(`${API_BASE}/`).then(r => r.json()).then(d => { if (!cancelled) setData(d); }).catch(() => {});
+      };
+
+      ws.onclose = () => {
+        if (!cancelled) {
+          clearTimeout(timer);
+          timer = setTimeout(connect, delay);
+          delay = Math.min(delay * 2, 5000);
+        }
+      };
     };
+    connect();
 
     return () => {
       cancelled = true;
-      ws.close();
+      clearTimeout(timer);
+      ws?.close();
     };
   }, []);
 

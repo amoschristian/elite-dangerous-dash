@@ -74,7 +74,7 @@ const contextBody = (ctx, ctxData, flags, fuelMain, fuelCap, hullHealth, extra) 
     case "danger":           return <Danger ctxData={ctxData} hideTitle />;
     case "low_fuel":         return <LowFuel ctxData={ctxData} hideTitle />;
     case "fuel_scooping":    return <FuelScooping ctxData={ctxData} hideTitle />;
-    case "approach_body":    return <ApproachBody ctxData={ctxData} hideTitle />;
+    case "approach_body":    return <ApproachBody key={`${ctxData?.body ?? ""}:${ctxData?.body_id ?? ""}`} ctxData={ctxData} hideTitle />;
     case "approach_settlement": return <ApproachSettlement ctxData={ctxData} hideTitle />;
     case "normal":            return <Normal ctxData={ctxData} hideTitle />;
     default:                   return null;

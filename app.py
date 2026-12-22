@@ -87,6 +87,7 @@ async def lifespan(app: FastAPI):
         journal_file = max(
             data_dir.glob("Journal.*.log"),
             key=lambda p: p.stat().st_mtime,
+            default=None,
         )
 
     # Chain: file change → service → broadcast
@@ -120,11 +121,20 @@ async def lifespan(app: FastAPI):
 
     file_observer.watch(status_file, status.handle)
     file_observer.watch(navroute_file, navroute.handle)
-    file_observer.watch(journal_file, state.handle)
+    if USE_DUMMY:
+        file_observer.watch(journal_file, state.handle)
+    else:
+        file_observer.watch_pattern(data_dir, "Journal.*.log", state.handle)
 
     file_observer.start()
 
-    state.handle(journal_file)
+    if status_file.exists():
+        status.handle(status_file)
+    if navroute_file.exists():
+        navroute.handle(navroute_file)
+    if journal_file is not None and journal_file.exists():
+        state.handle(journal_file)
+    context.handle()
 
     yield
 
@@ -220,7 +230,6 @@ def spansh_body_proxy(id64: int):
 
 
 def _spansh_proxy(url: str):
-    import json
     from fastapi.responses import JSONResponse
     req = Request(url, headers={"User-Agent": "elite-dangerous-dash/1.0"})
     try:

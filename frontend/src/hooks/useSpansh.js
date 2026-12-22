@@ -1,6 +1,7 @@
 import { useState, useEffect } from "preact/hooks";
+import { API_BASE } from "../api.js";
 
-const API = "http://127.0.0.1:8000/api/spansh";
+const API = `${API_BASE}/api/spansh`;
 
 /* ── Shared Spansh fetch logic ───────────────────────── */
 
