@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Stage } from "./Stage.jsx";
 import { DockedView } from "./DockedView.jsx";
+import { copySystemName } from "./copyName.js";
 
 function formatEta(sec) {
   if (sec == null || !Number.isFinite(sec)) return null;
@@ -22,6 +24,17 @@ export function ContextStage({ data, advisor }) {
   const flags = data?.status?.Flags ?? {};
   const route = Array.isArray(data?.navroute) ? data.navroute : [];
   const loadout = data?.state?.loadout ?? {};
+
+  const [copied, setCopied] = useState(null);
+  const copyTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const onCopy = async (name) => {
+    const ok = await copySystemName(name);
+    if (!ok) return;
+    setCopied(name);
+    clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setCopied(null), 600);
+  };
 
   if (ctx === "docked" && data) {
     const stationKey = ctxData.station || data?.state?.location?.station || "docked";
@@ -260,32 +273,50 @@ export function ContextStage({ data, advisor }) {
           <div className="ph">Scoop Candidates — Est</div>
           {advisor && reachCands.length ? (
             reachCands.map((c, i) => (
-              <div key={c.name} className={`cand${i === 0 ? " top" : ""}`}>
-                <div className="cand-l1">
+              <button
+                key={c.name}
+                type="button"
+                className={`cand${i === 0 ? " top" : ""}${copied === c.name ? " copied" : ""}`}
+                aria-label={`Copy ${c.name} system name to clipboard`}
+                onClick={() => onCopy(c.name)}
+              >
+                <span className="cand-l1">
                   <span className="rank">{i + 1}</span>
                   <span className="cand-nm">{nb(c.name)}</span>
-                </div>
-                <div className="cand-ds">
+                </span>
+                <span className="cand-ds">
                   {Number(c.distanceLy).toFixed(1)} LY · <span className="tagc">{c.starClass}</span>-Class Star · Burn {Number(c.burnEst).toFixed(2)}T Est
-                </div>
-              </div>
+                </span>
+              </button>
             ))
           ) : advisor && nearest ? (
-            <div className="cand oor">
-              <div className="cand-l1">
+            <button
+              type="button"
+              className={`cand oor${copied === nearest.name ? " copied" : ""}`}
+              aria-label={`Copy ${nearest.name} system name to clipboard`}
+              onClick={() => onCopy(nearest.name)}
+            >
+              <span className="cand-l1">
                 <span className="cand-nm">{nb(nearest.name)}</span>
-              </div>
-              <div className="cand-ds">
+              </span>
+              <span className="cand-ds">
                 {Number(nearest.distanceLy).toFixed(1)} LY · <span className="tagc">{nearest.starClass}</span>-Class Star — Out of Est Range
-              </div>
-            </div>
+              </span>
+            </button>
           ) : ns ? (
-            <div className="cand">
-              <div className="cand-l1">
+            <button
+              type="button"
+              className={`cand${copied === ns.name ? " copied" : ""}`}
+              aria-label={`Copy ${ns.name} system name to clipboard`}
+              onClick={() => onCopy(ns.name)}
+            >
+              <span className="cand-l1">
                 <span className="cand-nm">{nb(ns.name)}</span>
-              </div>
-              <div className="cand-ds">On Route · {Number(ns.distance).toFixed(1)} LY</div>
-            </div>
+              </span>
+              <span className="cand-ds">
+                On Route · {Number(ns.distance).toFixed(1)} LY
+              </span>
+            </button>
           ) : (
             <div className="cand dim">No Scoopable Star In Route</div>
           )}

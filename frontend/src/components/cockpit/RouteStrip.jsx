@@ -1,9 +1,23 @@
 // Full-width route strip under the centre row. Segment widths ∝ jump distance.
 // navroute cache excludes the current system — entry 0 is the NEXT hop
 // (orange name/node + "NEXT" tag), not the ship's position.
+// Segment 0 is a button: tap copies its system name to the clipboard.
+
+import { useEffect, useRef, useState } from "preact/hooks";
+import { copySystemName } from "./copyName.js";
 
 export function RouteStrip({ route, advisor }) {
   const hops = Array.isArray(route) ? route : [];
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+  const onCopyNext = async (name) => {
+    const ok = await copySystemName(name);
+    if (!ok) return;
+    setCopied(true);
+    clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setCopied(false), 600);
+  };
   const total = hops.reduce((a, r) => a + (Number(r.distance) || 0), 0);
   const warnSet = new Set();
   for (const seg of advisor?.segments || []) {
@@ -41,8 +55,8 @@ export function RouteStrip({ route, advisor }) {
           {hops.map((s, i) => {
             const last = i === hops.length - 1;
             const cls = `${i === 0 ? "seg cur" : last ? "seg final" : "seg next"}${warnSet.has(i) ? " seg-warn" : ""}`;
-            return (
-              <div key={`${s.name}-${i}`} className={cls} style={{ flex: `${Number(s.distance) || 0} 1 0` }}>
+            const inner = (
+              <>
                 <span className="node" />
                 <div className="sg-nm">{s.name}</div>
                 <div className="sg-ds">
@@ -54,6 +68,23 @@ export function RouteStrip({ route, advisor }) {
                   )}
                   {i === 0 && <span className="cur-next"> · Next</span>}
                 </div>
+              </>
+            );
+            return i === 0 ? (
+              <button
+                key={`${s.name}-${i}`}
+                type="button"
+                className={copied ? `${cls} copied` : cls}
+                style={{ flex: `${Number(s.distance) || 0} 1 0` }}
+                title="Copy system name"
+                aria-label={`Copy ${s.name} system name to clipboard`}
+                onClick={() => onCopyNext(s.name)}
+              >
+                {inner}
+              </button>
+            ) : (
+              <div key={`${s.name}-${i}`} className={cls} style={{ flex: `${Number(s.distance) || 0} 1 0` }}>
+                {inner}
               </div>
             );
           })}

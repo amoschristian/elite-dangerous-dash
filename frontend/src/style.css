@@ -62,7 +62,7 @@ background-size:340px 340px,520px 520px,420px 420px,600px 600px,480px 480px,380p
 .seg{padding:2px 8px 0;text-align:center;min-width:0}
 .seg+.seg{border-left:1px solid rgba(0,212,255,.14)}
 .node{display:block;width:9px;height:9px;border-radius:50%;margin:4px auto 4px;border:1.5px solid var(--cyn);background:transparent}
-.sg-nm{font-size:clamp(12px,1.4vw,17px);line-height:1.15;white-space:nowrap;letter-spacing:.04em}
+.sg-nm{font-size:clamp(12px,1.4vw,17px);line-height:1.15;white-space:nowrap;letter-spacing:.04em;text-transform:uppercase}
 .sg-ds{font-size:clamp(10px,1vw,13px);line-height:1.25;white-space:nowrap;color:var(--dim);margin-top:1px}
 .sg-ds .tagc{color:var(--cyn)} .sg-ds .taga{color:rgba(255,179,71,.85)} .sg-ds .cur-next{color:var(--org2);font-weight:700}
 .seg.done{color:rgba(232,220,195,.62)} .seg.done .node{background:#e8dcc3;border-color:#e8dcc3}
@@ -89,17 +89,20 @@ background-size:340px 340px,520px 520px,420px 420px,600px 600px,480px 480px,380p
 .rows .r{margin:10px 0}
 .rows .r b{font-size:clamp(16px,1.8vw,24px)}
 .scoop-panel{width:min(480px,92%)}
-.cand{padding:10px 4px}
+.cand{padding:10px 4px;width:100%;text-align:center;cursor:pointer;font:inherit;text-transform:uppercase;letter-spacing:inherit;color:inherit;background:none;border:none}
 .cand+.cand{border-top:1px solid rgba(0,212,255,.14)}
 .cand-l1{display:flex;align-items:baseline;gap:8px}
 .cand .rank{color:var(--dim);font-size:11px;flex:none;width:14px}
-.cand-nm{font-size:clamp(18px,2.1vw,24px);letter-spacing:.06em;line-height:1.15;color:var(--txt);min-width:0}
+.cand-nm{font-size:clamp(18px,2.1vw,24px);letter-spacing:.06em;line-height:1.15;color:var(--txt);min-width:0;text-transform:uppercase}
 .cand.top .cand-nm{color:var(--org2);font-weight:700}
-.cand-ds{font-size:clamp(10px,1.05vw,13px);letter-spacing:.16em;color:var(--dim);margin-top:3px;padding-left:22px;white-space:nowrap}
+.cand-ds{display:block;font-size:clamp(10px,1.05vw,13px);letter-spacing:.16em;color:var(--dim);margin-top:3px;padding-left:22px;white-space:nowrap}
 .cand-ds .tagc{color:var(--cyn)}
 .cand.top .cand-ds,.cand.top .tagc{color:var(--org2)}
 .cand.oor .cand-ds{color:#ffb347}
 .cand.dim{color:var(--dim);font-size:clamp(13px,1.4vw,17px)}
+.copied .cand-nm,.copied .sg-nm{animation:copyblink .18s ease-in-out 3}
+@keyframes copyblink{50%{opacity:.3}}
+button.seg{cursor:pointer;font:inherit;color:inherit;background:none;text-transform:uppercase}
 .dockpanel{text-align:left;width:min(560px,100%);padding:12px 18px}
 .app.dock .kicker{margin-top:1vh}
 .ph{font-size:clamp(11px,1.15vw,14px);line-height:1.2;letter-spacing:.2em;color:var(--cyn)}
@@ -174,6 +177,6 @@ background-size:340px 340px,520px 520px,420px 420px,600px 600px,480px 480px,380p
 .spin-orbit{animation:spin 45s linear infinite;transform-box:fill-box;transform-origin:center}
 .spin-station{animation:spin 60s linear infinite;transform-box:fill-box;transform-origin:center}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.stage .spin-orbit,.stage .spin-station,.spin-orbit,.spin-station{animation:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.stage .spin-orbit,.stage .spin-station,.spin-orbit,.spin-station{animation:none!important}.copied .cand-nm,.copied .sg-nm{animation:none!important;background:rgba(255,127,42,.18)}}
 @media(max-width:1200px){.sub{letter-spacing:.12em}.hero{letter-spacing:.06em}}
 @media(max-width:900px){.app{grid-template-columns:1fr;grid-template-areas:"left" "centre" "right" "route";grid-template-rows:auto 1fr auto auto;overflow:auto}.pillar{clip-path:none}.hero{font-size:38px}}
